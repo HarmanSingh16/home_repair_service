@@ -4,7 +4,15 @@ Spring Boot Lab 02 covers customer profiles and their repair requests. Each cont
 
 ## Setup
 
-Run from the repository root with JDK 17 or later. The Maven Wrapper downloads Maven on first use.
+Use JDK 17 or later and a running PostgreSQL server. The default connection uses `localhost:5432`, your operating system username and an empty password. If your PostgreSQL role differs or requires a password, set `DB_USERNAME` and `DB_PASSWORD` in your shell before starting the application.
+
+Create the database once using a role with permission to create databases. The application role must be able to create tables in the database.
+
+```sh
+createdb -h localhost -p 5432 -U "${DB_USERNAME:-$(whoami)}" home_repair_service
+```
+
+Run from the repository root. The Maven Wrapper downloads Maven on first use.
 
 ```sh
 ./mvnw spring-boot:run
@@ -12,7 +20,7 @@ Run from the repository root with JDK 17 or later. The Maven Wrapper downloads M
 
 On Windows, run `mvnw.cmd spring-boot:run`.
 
-The API base URL is `http://localhost:8080/api`. H2 creates `./data/hub.mv.db` on first use. Hibernate updates the schema on startup. No database server or manual SQL is required. Stop with Ctrl+C and run the same command from the same directory to reopen the database.
+The API base URL is `http://localhost:8080/api`. Hibernate updates the PostgreSQL schema on startup. To verify persistence, stop the application with Ctrl+C and restart it against the same database.
 
 ## Project layout
 
@@ -73,6 +81,4 @@ Use the base URL above and send bodies as `application/json`. Run in order on a 
 
 ## Verification results
 
-All 36 requests passed using Spring MockMvc, the application services and JPA repositories, and a temporary file-backed H2 database. Successful response bodies matched the expected DTO fields. Both PATCH requests changed only the supplied non-null field. The profile retained its West District description, email and tags. The listing retained its description, carpentry tag and owner. Closing and reopening the Spring context against the same database preserved both records and their relationship.
-
-Maven compilation passed offline. Verification used cached H2 2.2.220 because the Spring Boot managed version (2.4.240) was unavailable offline. The full Maven package step was blocked by missing Surefire dependencies. HTTP socket testing was unavailable in the sandbox.
+Maven compilation passed with the PostgreSQL JDBC driver. Hibernate generated PostgreSQL DDL for the four tables, including the unique email constraint and the owner foreign key. The sandbox blocked PostgreSQL startup, so the 36 API checks that passed on the previous embedded database still need verification against PostgreSQL.
