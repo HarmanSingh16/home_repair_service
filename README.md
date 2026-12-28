@@ -81,4 +81,6 @@ Use the base URL above and send bodies as `application/json`. Run in order on a 
 
 ## Verification results
 
-Maven compilation passed with the PostgreSQL JDBC driver. Hibernate generated PostgreSQL DDL for the four tables, including the unique email constraint and the owner foreign key. The sandbox blocked PostgreSQL startup, so the 36 API checks that passed on the previous embedded database still need verification against PostgreSQL.
+The application built successfully with `./mvnw -B -ntp clean package`. All 36 HTTP checks above passed against PostgreSQL 15.20 in a disposable Docker container using the `postgres:15-alpine` image. The checks verified status codes for validation errors and duplicate emails, as well as response bodies for successful requests, including case-insensitive tag searches and partial updates.
+
+After restarting both the application and the PostgreSQL container, the profile, listing, and owner relationship were still available. Direct SQL queries confirmed all four tables, the unique email constraint, the listing owner foreign key, and the persisted records. The test container and its data were removed after verification.
