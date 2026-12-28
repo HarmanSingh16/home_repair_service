@@ -1,4 +1,4 @@
-package edu.sst.homerepairservicehub.dto.repairrequest;
+package edu.sst.homerepairservicehub.dto;
 
 import jakarta.validation.constraints.*;
 import java.util.Set;

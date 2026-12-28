@@ -24,7 +24,7 @@ The API base URL is `http://localhost:8080/api`. Hibernate updates the PostgreSQ
 
 ## Project layout
 
-Under `src/main/java/edu/sst/homerepairservicehub`, controllers are in `controller`, DTOs are grouped by resource in `dto/customerprofile` and `dto/repairrequest`, and JPA entities and repositories are in `model` and `repository`. Service interfaces are in `service`, with their Spring implementations in `service/impl`. Application configuration lives in `src/main/resources`.
+Under `src/main/java/edu/sst/homerepairservicehub`, controllers are in `controller`, all request and response DTOs are directly in `dto`, and JPA entities and repositories are in `entity` and `repository`. `CustomerProfileService` and `RepairRequestService` are Spring service classes in `service`. Application configuration lives in `src/main/resources`.
 
 ## DTOs and updates
 
