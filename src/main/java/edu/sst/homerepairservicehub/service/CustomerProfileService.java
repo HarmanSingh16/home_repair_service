@@ -3,11 +3,15 @@ package edu.sst.homerepairservicehub.service;
 import edu.sst.homerepairservicehub.dto.*;
 import edu.sst.homerepairservicehub.entity.CustomerProfile;
 import edu.sst.homerepairservicehub.repository.CustomerProfileRepository;
-import org.springframework.http.HttpStatus;
+import edu.sst.homerepairservicehub.exception.CustomerProfileNotFoundException;
+import edu.sst.homerepairservicehub.exception.DuplicateCustomerProfileEmailException;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -26,8 +30,8 @@ public class CustomerProfileService {
         return save(new CustomerProfile(), request.name(), request.email(), request.description(), request.tags());
     }
 
-    public List<CustomerProfileResponse> findAll() {
-        return profiles.findAll().stream().map(this::toResponse).toList();
+    public CustomerProfilePageResponse findAll(int page, int size) {
+        return toPageResponse(PagedQuery.read(page, size, profiles::findAll));
     }
 
     public CustomerProfileResponse findById(Long id) {
@@ -44,21 +48,21 @@ public class CustomerProfileService {
         return save(requireCustomerProfile(id), request.name(), request.email(), request.description(), request.tags());
     }
 
-    public List<CustomerProfileResponse> searchByTag(String tag) {
-        return profiles.findDistinctByTag(tag).stream().map(this::toResponse).toList();
+    public CustomerProfilePageResponse searchByTag(String tag, int page, int size) {
+        return toPageResponse(PagedQuery.read(page, size, pageable -> profiles.findDistinctByTag(tag, pageable)));
     }
 
     private CustomerProfile requireCustomerProfile(Long id) {
-        return profiles.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return profiles.findById(id).orElseThrow(() -> new CustomerProfileNotFoundException(id));
     }
 
     private CustomerProfileResponse save(CustomerProfile profile, String name, String email,
-                                         String description, Set<String> tags) {
+                                         String description, List<String> tags) {
         if (email != null) {
             profiles.findByEmailIgnoreCase(email)
                     .filter(other -> !other.getId().equals(profile.getId()))
                     .ifPresent(other -> {
-                        throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already in use");
+                        throw new DuplicateCustomerProfileEmailException();
                     });
             profile.setEmail(email.toLowerCase(Locale.ROOT));
         }
@@ -69,9 +73,24 @@ public class CustomerProfileService {
             profile.setDescription(description);
         }
         if (tags != null) {
-            profile.setTags(tags);
+            profile.setTags(new HashSet<>(tags));
         }
-        return toResponse(profiles.save(profile));
+        try {
+            return toResponse(profiles.saveAndFlush(profile));
+        } catch (DataIntegrityViolationException exception) {
+            if (exception.getCause() instanceof ConstraintViolationException constraint
+                    && "23505".equals(constraint.getSQLState())
+                    && CustomerProfile.EMAIL_UNIQUE_CONSTRAINT.equals(constraint.getConstraintName())) {
+                throw new DuplicateCustomerProfileEmailException();
+            }
+            throw exception;
+        }
+    }
+
+    private CustomerProfilePageResponse toPageResponse(Page<CustomerProfile> result) {
+        return new CustomerProfilePageResponse(result.map(this::toResponse).getContent(),
+                result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
+                result.getTotalElements() == 0 || result.isFirst(), result.getNumber() >= result.getTotalPages() - 1);
     }
 
     private CustomerProfileResponse toResponse(CustomerProfile profile) {

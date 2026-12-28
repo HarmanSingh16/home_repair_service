@@ -1,11 +1,17 @@
 package edu.sst.homerepairservicehub.dto;
 
 import jakarta.validation.constraints.*;
-import java.util.Set;
+import java.util.List;
 
 public record CustomerProfileReplaceRequest(
-        @NotBlank @Size(max = 255) String name,
-        @NotBlank @Email @Size(max = 255) String email,
-        @NotBlank @Size(max = 2000) String description,
-        @NotEmpty Set<@NotBlank @Size(max = 255) String> tags
-) {}
+        @NotBlank @Size(min = 2, max = 100) String name,
+        @NotBlank @Email @Size(min = 1, max = 254) String email,
+        @NotBlank @Size(min = 5, max = 1000) String description,
+        @NotNull @Size(max = 10) List<@NotBlank @Size(min = 1, max = 40) String> tags
+) {
+    public CustomerProfileReplaceRequest {
+        name = RequestText.trim(name);
+        description = RequestText.trim(description);
+        tags = RequestText.trimTags(tags);
+    }
+}

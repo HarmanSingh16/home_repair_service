@@ -4,7 +4,11 @@ import jakarta.persistence.*;
 import java.util.Set;
 
 @Entity
+@Table(uniqueConstraints = @UniqueConstraint(name = CustomerProfile.EMAIL_UNIQUE_CONSTRAINT, columnNames = "email"))
 public class CustomerProfile {
+    // Keep the constraint name already used by the Lab 02 PostgreSQL schema.
+    public static final String EMAIL_UNIQUE_CONSTRAINT = "uk9bl1a1xca9kdpxwb73y15nx6s";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -12,7 +16,7 @@ public class CustomerProfile {
     @Column(nullable = false)
     private String name;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String email;
 
     @Column(nullable = false, length = 2000)

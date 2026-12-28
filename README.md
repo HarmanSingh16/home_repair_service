@@ -1,86 +1,52 @@
 # Home Repair Service Hub
 
-Spring Boot Lab 02 covers customer profiles and their repair requests. Each controller delegates to a service that maps DTOs and uses Spring Data JPA repositories.
+Spring Boot Lab 03 adds input validation, database pagination and consistent JSON errors to the customer profile and repair request APIs.
 
 ## Setup
 
-Use JDK 17 or later and a running PostgreSQL server. The default connection uses `localhost:5432`, your operating system username and an empty password. If your PostgreSQL role differs or requires a password, set `DB_USERNAME` and `DB_PASSWORD` in your shell before starting the application.
-
-Create the database once using a role with permission to create databases. The application role must be able to create tables in the database.
+Use JDK 17 or later. To start a disposable PostgreSQL database with Docker, run the following from the repository root.
 
 ```sh
-createdb -h localhost -p 5432 -U "${DB_USERNAME:-$(whoami)}" home_repair_service
+docker run --rm -d --name home-repair-lab03-postgres \
+  -e POSTGRES_USER=lab03 -e POSTGRES_PASSWORD=lab03-local-test \
+  -e POSTGRES_DB=home_repair_service -p 127.0.0.1:5432:5432 postgres:15-alpine
+docker exec home-repair-lab03-postgres pg_isready -U lab03 -d home_repair_service
 ```
 
-Run from the repository root. The Maven Wrapper downloads Maven on first use.
+Once PostgreSQL is ready, start the app.
 
 ```sh
-./mvnw spring-boot:run
+DB_USERNAME=lab03 DB_PASSWORD=lab03-local-test ./mvnw spring-boot:run
 ```
 
-On Windows, run `mvnw.cmd spring-boot:run`.
+For an existing PostgreSQL installation, create the `home_repair_service` database and use a role that can create tables. The application defaults to `localhost:5432` with your operating system username and an empty password. Override the connection with `SPRING_DATASOURCE_URL`, `DB_USERNAME` and `DB_PASSWORD` as needed. On Windows, use `mvnw.cmd`.
 
-The API base URL is `http://localhost:8080/api`. Hibernate updates the PostgreSQL schema on startup. To verify persistence, stop the application with Ctrl+C and restart it against the same database.
+## API
 
-## Project layout
+The base URL is `http://localhost:8080/api`. Each resource supports POST on its collection and GET, PUT and PATCH on individual IDs. IDs must be positive integers. Listings reference an existing profile by `ownerId`.
 
-Under `src/main/java/edu/sst/homerepairservicehub`, controllers are in `controller`, all request and response DTOs are directly in `dto`, and JPA entities and repositories are in `entity` and `repository`. `CustomerProfileService` and `RepairRequestService` are Spring service classes in `service`. Application configuration lives in `src/main/resources`.
+| Collection route | Filter |
+| --- | --- |
+| `GET /profiles` | All profiles |
+| `GET /profiles/search?tag=plumbing` | Profiles with the full tag, matched case-insensitively |
+| `GET /listings` | All listings |
+| `GET /listings/search?tag=plumbing` | Listings with the full tag, matched case-insensitively |
+| `GET /listings/by-owner/{ownerId}` | Listings for the specified profile |
 
-## DTOs and updates
+Collection responses contain `content`, `page`, `size`, `totalElements`, `totalPages`, `first` and `last`. Records are sorted by ascending ID. The zero-based `page` defaults to 0 and `size` defaults to 10 with an allowed range of 1–100. Pages beyond the end return empty content with the matching totals. Search applies the tag filter before pagination and trims the supplied tag. A missing owner returns 404.
 
-Each resource has separate create, replace, patch and response records. Responses include a generated `id`. Writes take the target ID from the path for updates.
+POST and PUT require every editable field. A profile has `name`, `email`, `description` and `tags`. A listing has `title`, `description`, `tags` and `ownerId`. Names and titles must be 2–100 characters and descriptions 5–1,000 characters after trimming. Emails must be valid and at most 254 characters. The API stores lowercase emails and rejects duplicates. Send 0–10 tags, each 1–40 characters after trimming.
 
-- Profiles expose `name`, `email`, `description` and `tags` for service areas. Emails are stored in lowercase and must be unique regardless of case.
-- Listings expose `title`, `description`, repair category `tags` and `ownerId`. The ID refers to an existing profile through a JPA many-to-one relationship. Responses include only the owner's ID.
-- POST and PUT require all editable fields. Text must be nonblank. Descriptions allow 2,000 characters and other strings allow 255. Tags form a nonempty set.
-- PATCH ignores omitted fields and explicit `null`. A supplied tag array replaces the set. Search matches whole tags case-insensitively and returns each record once.
+PATCH accepts any subset of editable fields. Omitted fields retain their values, explicit `null` is invalid, and `"tags": []` clears the tags. An empty object leaves the record unchanged. Error responses contain `status`, `message`, `path` and an `errors` object with field or parameter details when available.
 
-## Request checklist
+## Verification
 
-Use the base URL above and send bodies as `application/json`. Run in order on a fresh database. Substitute the returned IDs for `1` if needed and use a nonexistent ID for `99`.
+With the app running against a fresh disposable database, run the HTTP checks from a second terminal using Python 3.
 
-| Request | JSON body | Expected status and list result |
-| --- | --- | --- |
-| `GET /profiles` | — | 200 `[]` |
-| `GET /listings` | — | 200 `[]` |
-| `POST /profiles` | `{"name":"Sam Patel","email":"sam@example.test","description":"Customer in North District","tags":["north-district"]}` | 201 |
-| `GET /profiles` | — | 200 · one match |
-| `GET /profiles/1` | — | 200 |
-| `GET /profiles/search?tag=North-DISTRICT` | — | 200 · one match |
-| `GET /profiles/search?tag=Nort` | — | 200 `[]` |
-| `GET /profiles/99` | — | 404 |
-| `GET /profiles/search?tag=` | — | 400 |
-| `PUT /profiles/1` | `{"description":"Incomplete"}` | 400 |
-| `PATCH /profiles/1` | `{"tags":[]}` | 400 |
-| `GET /listings/by-owner/1` | — | 200 `[]` |
-| `POST /listings` | `{"title":"Leaking kitchen tap","description":"Kitchen tap leaks at the base","tags":["plumbing"],"ownerId":1}` | 201 |
-| `GET /listings` | — | 200 · one match |
-| `GET /listings/1` | — | 200 |
-| `GET /listings/search?tag=PlUmBiNg` | — | 200 · one match |
-| `GET /listings/search?tag=PlUm` | — | 200 `[]` |
-| `GET /listings/99` | — | 404 |
-| `GET /listings/search?tag=` | — | 400 |
-| `PUT /listings/1` | `{"description":"Incomplete"}` | 400 |
-| `PATCH /listings/1` | `{"tags":[]}` | 400 |
-| `GET /listings/by-owner/1` | — | 200 · one match |
-| `GET /listings/by-owner/99` | — | 404 |
-| `POST /profiles` | `{"name":"Sam Patel","email":"SAM@example.test","description":"Customer in North District","tags":["north-district"]}` | 409 |
-| `POST /profiles` | `{"name":"Sam Patel","email":"bad","description":"Customer in North District","tags":["north-district"]}` | 400 |
-| `POST /listings` | `{"title":"Leaking kitchen tap","description":"Kitchen tap leaks at the base","tags":["plumbing"],"ownerId":99}` | 404 |
-| `PATCH /listings/1` | `{"ownerId":99}` | 404 |
-| `PUT /profiles/1` | `{"name":"S. Patel","email":"sam@example.test","description":"Customer in West District","tags":["west-district"]}` | 200 |
-| `PATCH /profiles/1` | `{"name":"Sam Patel","description":null}` | 200 |
-| `GET /profiles/1` | — | 200 |
-| `PUT /listings/1` | `{"title":"Loose hinge","description":"Kitchen door hinge is loose","tags":["carpentry"],"ownerId":1}` | 200 |
-| `PATCH /listings/1` | `{"title":"Loose kitchen hinge","description":null}` | 200 |
-| `GET /listings/1` | — | 200 |
-| **Restart the application** | | |
-| `GET /profiles/1` | — | 200 |
-| `GET /listings/1` | — | 200 |
-| `GET /listings/by-owner/1` | — | 200 · one match |
+```sh
+python3 scripts/check_lab03.py --postgres-container home-repair-lab03-postgres
+```
 
-## Verification results
+The checks create profiles and listings, exercise all five paginated routes, validate error responses and verify rejected updates leave data unchanged. The script temporarily installs a PostgreSQL trigger to simulate an unexpected write failure and verify the HTTP 500 response. It removes the trigger after the check.
 
-The application built successfully with `./mvnw -B -ntp clean package`. All 36 HTTP checks above passed against PostgreSQL 15.20 in a disposable Docker container using the `postgres:15-alpine` image. The checks verified status codes for validation errors and duplicate emails, as well as response bodies for successful requests, including case-insensitive tag searches and partial updates.
-
-After restarting both the application and the PostgreSQL container, the profile, listing, and owner relationship were still available. Direct SQL queries confirmed all four tables, the unique email constraint, the listing owner foreign key, and the persisted records. The test container and its data were removed after verification.
+Stop the application with Ctrl+C and run `docker stop home-repair-lab03-postgres` when finished.

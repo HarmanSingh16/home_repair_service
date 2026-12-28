@@ -5,11 +5,13 @@ import edu.sst.homerepairservicehub.entity.CustomerProfile;
 import edu.sst.homerepairservicehub.entity.RepairRequest;
 import edu.sst.homerepairservicehub.repository.RepairRequestRepository;
 import edu.sst.homerepairservicehub.repository.CustomerProfileRepository;
-import org.springframework.http.HttpStatus;
+import edu.sst.homerepairservicehub.exception.CustomerProfileNotFoundException;
+import edu.sst.homerepairservicehub.exception.RepairRequestNotFoundException;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -29,8 +31,8 @@ public class RepairRequestService {
         return save(new RepairRequest(), request.title(), request.description(), request.tags(), request.ownerId());
     }
 
-    public List<RepairRequestResponse> findAll() {
-        return listings.findAll().stream().map(this::toResponse).toList();
+    public RepairRequestPageResponse findAll(int page, int size) {
+        return toPageResponse(PagedQuery.read(page, size, listings::findAll));
     }
 
     public RepairRequestResponse findById(Long id) {
@@ -47,25 +49,25 @@ public class RepairRequestService {
         return save(requireRepairRequest(id), request.title(), request.description(), request.tags(), request.ownerId());
     }
 
-    public List<RepairRequestResponse> searchByTag(String tag) {
-        return listings.findDistinctByTag(tag).stream().map(this::toResponse).toList();
+    public RepairRequestPageResponse searchByTag(String tag, int page, int size) {
+        return toPageResponse(PagedQuery.read(page, size, pageable -> listings.findDistinctByTag(tag, pageable)));
     }
 
-    public List<RepairRequestResponse> findByOwnerId(Long ownerId) {
+    public RepairRequestPageResponse findByOwnerId(Long ownerId, int page, int size) {
         requireCustomerProfile(ownerId);
-        return listings.findByOwner_Id(ownerId).stream().map(this::toResponse).toList();
+        return toPageResponse(PagedQuery.read(page, size, pageable -> listings.findByOwner_Id(ownerId, pageable)));
     }
 
     private RepairRequest requireRepairRequest(Long id) {
-        return listings.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return listings.findById(id).orElseThrow(() -> new RepairRequestNotFoundException(id));
     }
 
     private CustomerProfile requireCustomerProfile(Long id) {
-        return profiles.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return profiles.findById(id).orElseThrow(() -> new CustomerProfileNotFoundException(id));
     }
 
     private RepairRequestResponse save(RepairRequest listing, String title, String description,
-                                       Set<String> tags, Long ownerId) {
+                                       List<String> tags, Long ownerId) {
         if (ownerId != null) {
             listing.setOwner(requireCustomerProfile(ownerId));
         }
@@ -76,9 +78,15 @@ public class RepairRequestService {
             listing.setDescription(description);
         }
         if (tags != null) {
-            listing.setTags(tags);
+            listing.setTags(new HashSet<>(tags));
         }
         return toResponse(listings.save(listing));
+    }
+
+    private RepairRequestPageResponse toPageResponse(Page<RepairRequest> result) {
+        return new RepairRequestPageResponse(result.map(this::toResponse).getContent(),
+                result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages(),
+                result.getTotalElements() == 0 || result.isFirst(), result.getNumber() >= result.getTotalPages() - 1);
     }
 
     private RepairRequestResponse toResponse(RepairRequest listing) {
