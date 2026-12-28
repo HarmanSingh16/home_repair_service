@@ -1,4 +1,4 @@
-package edu.sst.homerepairservicehub.entity;
+package edu.sst.homerepairservicehub.model;
 
 import jakarta.persistence.*;
 import java.util.Set;

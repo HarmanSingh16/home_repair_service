@@ -1,4 +1,4 @@
-package edu.sst.homerepairservicehub.dto;
+package edu.sst.homerepairservicehub.dto.repairrequest;
 
 import java.util.Set;
 

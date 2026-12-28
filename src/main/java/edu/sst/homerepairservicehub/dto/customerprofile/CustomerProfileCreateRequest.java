@@ -1,9 +1,9 @@
-package edu.sst.homerepairservicehub.dto;
+package edu.sst.homerepairservicehub.dto.customerprofile;
 
 import jakarta.validation.constraints.*;
 import java.util.Set;
 
-public record CustomerProfileReplaceRequest(
+public record CustomerProfileCreateRequest(
         @NotBlank @Size(max = 255) String name,
         @NotBlank @Email @Size(max = 255) String email,
         @NotBlank @Size(max = 2000) String description,

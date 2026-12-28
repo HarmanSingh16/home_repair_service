@@ -4,13 +4,19 @@ Spring Boot Lab 02 covers customer profiles and their repair requests. Each cont
 
 ## Setup
 
-Run from the repository root with JDK 17 or later and Maven 3.9+.
+Run from the repository root with JDK 17 or later. The Maven Wrapper downloads Maven on first use.
 
 ```sh
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 
+On Windows, run `mvnw.cmd spring-boot:run`.
+
 The API base URL is `http://localhost:8080/api`. H2 creates `./data/hub.mv.db` on first use. Hibernate updates the schema on startup. No database server or manual SQL is required. Stop with Ctrl+C and run the same command from the same directory to reopen the database.
+
+## Project layout
+
+Under `src/main/java/edu/sst/homerepairservicehub`, controllers are in `controller`, DTOs are grouped by resource in `dto/customerprofile` and `dto/repairrequest`, and JPA entities and repositories are in `model` and `repository`. Service interfaces are in `service`, with their Spring implementations in `service/impl`. Application configuration lives in `src/main/resources`.
 
 ## DTOs and updates
 

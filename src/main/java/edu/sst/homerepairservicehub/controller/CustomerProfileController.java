@@ -1,6 +1,9 @@
 package edu.sst.homerepairservicehub.controller;
 
-import edu.sst.homerepairservicehub.dto.*;
+import edu.sst.homerepairservicehub.dto.customerprofile.CustomerProfileCreateRequest;
+import edu.sst.homerepairservicehub.dto.customerprofile.CustomerProfilePatchRequest;
+import edu.sst.homerepairservicehub.dto.customerprofile.CustomerProfileReplaceRequest;
+import edu.sst.homerepairservicehub.dto.customerprofile.CustomerProfileResponse;
 import edu.sst.homerepairservicehub.service.CustomerProfileService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;

@@ -1,6 +1,6 @@
 package edu.sst.homerepairservicehub.repository;
 
-import edu.sst.homerepairservicehub.entity.RepairRequest;
+import edu.sst.homerepairservicehub.model.RepairRequest;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
